@@ -21,6 +21,7 @@ int main(int argc, char** argv){
     while(run){
         while(SDL_PollEvent(&event)){
             if(event.type == SDL_QUIT) run = 0;
+            input(&chip8,&event);
         }
         emulate(&chip8);
         Render(chip8.display,renderer);

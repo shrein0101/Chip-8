@@ -1,6 +1,5 @@
 #include<stdio.h>
 #include<unistd.h>
-#include<termios.h>
 #include<stdlib.h>
 #include<string.h>
 #include<time.h>
@@ -58,26 +57,41 @@ uint8_t random_byte(){
   return rand()%256;
 }
 
-uint8_t keypress(char in){
+uint8_t keypress(int in){
   switch(in){
 
-    case '1' : return 0x1;
-    case '2' : return 0x2;
-    case '3' : return 0x3;
-    case '4' : return 0xC;
-    case 'q' : return 0x4;
-    case 'w' : return 0x5;
-    case 'e' : return 0x6;
-    case 'r' : return 0xD;
-    case 'a' : return 0x7;
-    case 's' : return 0x8;
-    case 'd' : return 0x9;
-    case 'f' : return 0xE;
-    case 'z' : return 0xA;
-    case 'x' : return 0x0;
-    case 'c' : return 0xB;
-    case 'v' : return 0xF;
+    case SDLK_1 : return 0x1;
+    case SDLK_2 : return 0x2;
+    case SDLK_3 : return 0x3;
+    case SDLK_4 : return 0xC;
+    case SDLK_q : return 0x4;
+    case SDLK_w : return 0x5;
+    case SDLK_e : return 0x6;
+    case SDLK_r : return 0xD;
+    case SDLK_a : return 0x7;
+    case SDLK_s : return 0x8;
+    case SDLK_d : return 0x9;
+    case SDLK_f : return 0xE;
+    case SDLK_z : return 0xA;
+    case SDLK_x : return 0x0;
+    case SDLK_c : return 0xB;
+    case SDLK_v : return 0xF;
     default : return 0xFF;
+  }
+}
+
+void input(Chip8* chip,SDL_Event *event){
+  uint8_t key = keypress(event->key.keysym.sym);
+  chip->keypressed = false;
+  if(key == 0xFF) return;
+  if(event->type == SDL_KEYDOWN){
+    chip->keypad[key] = 1;
+    chip->last_key = key;
+    chip->keypressed = true;
+
+  }
+  else if(event->type == SDL_KEYUP){
+    chip->keypad[key] = 0;
   }
 }
 
@@ -272,10 +286,12 @@ int emulate(Chip8 *chip){
         chip->I = FONT_START + chip->V[X]*5;
         break;
       case 0x0A:
-        char in;
-        scanf("%c",&in);
-        chip->V[X] = keypress(in);
-        break;
+      if(chip->keypressed == true){
+        chip->V[X] = chip->last_key;
+      }
+      else{
+        chip->pc -=2;
+      }
       }
       break;
   
