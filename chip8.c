@@ -1,10 +1,10 @@
-#include<stdio.h>
-#include<unistd.h>
-#include<stdlib.h>
-#include<string.h>
-#include<time.h>
-#include<SDL2/SDL.h>
-#include"chip8.h"
+#include "chip8.h"
+#include <SDL2/SDL.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#include <unistd.h>
 #define FONT_START 0x50
 
 unsigned char fontset[80] = {
@@ -18,7 +18,7 @@ unsigned char fontset[80] = {
     0xF0, 0x10, 0x20, 0x40, 0x40, // 7
     0xF0, 0x90, 0xF0, 0x90, 0xF0, // 8
     0xF0, 0x90, 0xF0, 0x10, 0xF0, // 9
-    0xF0, 0x90, 0xF0, 0x90, 0x90, // A 
+    0xF0, 0x90, 0xF0, 0x90, 0x90, // A
     0xE0, 0x90, 0xE0, 0x90, 0xE0, // B
     0xF0, 0x80, 0x80, 0x80, 0xF0, // C
     0xE0, 0x90, 0x90, 0x90, 0xE0, // D
@@ -26,79 +26,119 @@ unsigned char fontset[80] = {
     0xF0, 0x80, 0xF0, 0x80, 0x80  // F
 };
 
-
-void init_chip8(Chip8* chip){
-    *chip = (Chip8){0};
-    memcpy(chip->memory + FONT_START,fontset,sizeof(fontset));
-    chip->pc = 0x200;
-    srand(time(NULL));
+void init_chip8(Chip8 *chip) {
+  *chip = (Chip8){0};
+  memcpy(chip->memory + FONT_START, fontset, sizeof(fontset));
+  chip->pc = 0x200;
+  srand(time(NULL));
 }
-
-void load_mem(const char *file, Chip8 *chip){
-    FILE *f = fopen(file,"rb");
-    if(f==NULL){
-        printf("ERROR: The file could not be open\n");
-        return;
-    }
-    fseek(f,0,SEEK_END);
-    unsigned long size = ftell(f);
-    chip->rom_end = 0x200 + size;
-    fseek(f,0,SEEK_SET);
-    if(size > sizeof(chip->memory) - 0x200){
-        printf("The ROM is too big\n");
-        fclose(f);
-        return;
-    }
-    fread(chip->memory+0x200,1,size,f);
+void init_timer(Timer *time) {
+  time->previous = SDL_GetPerformanceCounter();
+  time->frequency = SDL_GetPerformanceFrequency();
+  time->accumulator = 0.0;
+}
+void load_mem(const char *file, Chip8 *chip) {
+  FILE *f = fopen(file, "rb");
+  if (f == NULL) {
+    printf("ERROR: The file could not be open\n");
+    return;
+  }
+  fseek(f, 0, SEEK_END);
+  unsigned long size = ftell(f);
+  chip->rom_end = 0x200 + size;
+  fseek(f, 0, SEEK_SET);
+  if (size > sizeof(chip->memory) - 0x200) {
+    printf("The ROM is too big\n");
     fclose(f);
+    return;
+  }
+  fread(chip->memory + 0x200, 1, size, f);
+  fclose(f);
 }
 
-uint8_t random_byte(){
-  return rand()%256;
-}
+uint8_t random_byte() { return rand() % 256; }
 
-uint8_t keypress(int in){
-  switch(in){
+uint8_t keypress(int in) {
+  switch (in) {
 
-    case SDLK_1 : return 0x1;
-    case SDLK_2 : return 0x2;
-    case SDLK_3 : return 0x3;
-    case SDLK_4 : return 0xC;
-    case SDLK_q : return 0x4;
-    case SDLK_w : return 0x5;
-    case SDLK_e : return 0x6;
-    case SDLK_r : return 0xD;
-    case SDLK_a : return 0x7;
-    case SDLK_s : return 0x8;
-    case SDLK_d : return 0x9;
-    case SDLK_f : return 0xE;
-    case SDLK_z : return 0xA;
-    case SDLK_x : return 0x0;
-    case SDLK_c : return 0xB;
-    case SDLK_v : return 0xF;
-    default : return 0xFF;
+  case SDLK_1:
+    return 0x1;
+  case SDLK_2:
+    return 0x2;
+  case SDLK_3:
+    return 0x3;
+  case SDLK_4:
+    return 0xC;
+  case SDLK_q:
+    return 0x4;
+  case SDLK_w:
+    return 0x5;
+  case SDLK_e:
+    return 0x6;
+  case SDLK_r:
+    return 0xD;
+  case SDLK_a:
+    return 0x7;
+  case SDLK_s:
+    return 0x8;
+  case SDLK_d:
+    return 0x9;
+  case SDLK_f:
+    return 0xE;
+  case SDLK_z:
+    return 0xA;
+  case SDLK_x:
+    return 0x0;
+  case SDLK_c:
+    return 0xB;
+  case SDLK_v:
+    return 0xF;
+  default:
+    return 0xFF;
   }
 }
 
-void input(Chip8* chip,SDL_Event *event){
+void input(Chip8 *chip, SDL_Event *event) {
   uint8_t key = keypress(event->key.keysym.sym);
   chip->keypressed = false;
-  if(key == 0xFF) return;
-  if(event->type == SDL_KEYDOWN){
+  if (key == 0xFF)
+    return;
+  if (event->type == SDL_KEYDOWN) {
     chip->keypad[key] = 1;
     chip->last_key = key;
     chip->keypressed = true;
-
-  }
-  else if(event->type == SDL_KEYUP){
+  } else if (event->type == SDL_KEYUP) {
     chip->keypad[key] = 0;
   }
 }
 
-int emulate(Chip8 *chip){
-  
+void update_timers(Chip8 *chip, Timer *time) {
+
+  const double step = 1.0 / 60.0;
+  uint64_t current = SDL_GetPerformanceCounter();
+
+  // Difference between current and previous timenstance divided by frequency
+  double delta = (double)(current - time->previous) / time->frequency;
+
+  time->accumulator += delta;
+  time->previous = current;
+
+  while (time->accumulator >= step) {
+    if (chip->delay_timer > 0) {
+      chip->delay_timer--;
+    }
+    if (chip->sound_timer > 0) {
+      chip->sound_timer--;
+    }
+    time->accumulator -= step;
+  }
+}
+
+int emulate(Chip8 *chip) {
+
   int running = chip->pc + 1 < chip->rom_end;
-  if(!running) return running;
+  if (!running)
+    return running;
 
   uint16_t op = chip->memory[chip->pc] << 8 | chip->memory[chip->pc + 1];
   chip->pc += 2;
@@ -109,13 +149,12 @@ int emulate(Chip8 *chip){
   uint8_t NN = op & 0x00FF;
   uint16_t NNN = op & 0x0FFF;
 
-  switch (instruction){
+  switch (instruction) {
   case 0x0:
-    if (op == 0x00EE){
+    if (op == 0x00EE) {
       chip->sp--;
       chip->pc = chip->stack[chip->sp];
-    }
-    else if (op == 0x00E0){
+    } else if (op == 0x00E0) {
       memset(chip->display, 0, sizeof(chip->display));
     }
     break;
@@ -128,7 +167,7 @@ int emulate(Chip8 *chip){
     chip->stack[chip->sp] = chip->pc;
     chip->sp++;
     chip->pc = NNN;
-    break;  
+    break;
 
   case 0x3:
     if (chip->V[X] == NN)
@@ -152,9 +191,9 @@ int emulate(Chip8 *chip){
   case 0x7:
     chip->V[X] += NN;
     break;
-  
+
   case 0x8:
-    switch (N){
+    switch (N) {
     case 0:
       chip->V[X] = chip->V[Y];
       break;
@@ -190,7 +229,7 @@ int emulate(Chip8 *chip){
       break;
     }
     break;
-    
+
   case 0x9:
     if (chip->V[X] != chip->V[Y] && N == 0)
       chip->pc += 2;
@@ -206,13 +245,13 @@ int emulate(Chip8 *chip){
 
   case 0xC:
     chip->V[X] = random_byte() & NN;
-    break;  
-  
+    break;
+
   case 0xD:
     chip->V[0xF] = 0;
-    for (int i = 0; i < N; i++){
+    for (int i = 0; i < N; i++) {
       uint8_t sprite = chip->memory[chip->I + i];
-      for (int bit = 0; bit < 8; bit++){
+      for (int bit = 0; bit < 8; bit++) {
 
         int y = chip->V[Y] + i;
         int x = chip->V[X] + bit;
@@ -243,58 +282,58 @@ int emulate(Chip8 *chip){
     break;
 
   case 0xE:
-    switch(NN){
-      case 0x9E:
-        if(chip->keypad[chip->V[X]]) chip->pc += 2;
-        break;
-      case 0xA1:
-        if(!chip->keypad[chip->V[X]]) chip->pc += 2;
-        break; 
+    switch (NN) {
+    case 0x9E:
+      if (chip->keypad[chip->V[X]])
+        chip->pc += 2;
+      break;
+    case 0xA1:
+      if (!chip->keypad[chip->V[X]])
+        chip->pc += 2;
+      break;
     }
     break;
-    
+
   case 0xF:
-    switch(NN){
-      case 0x07:
-        chip->V[X] = chip->delay_timer;
-        break;
-      case 0x15:
-        chip->delay_timer = chip->V[X];
-        break;
-      case 0x18:
-        chip->sound_timer = chip->V[X];
-        break;
-      case 0x1E:
-        chip->I += chip->V[X];
-        break;
-      case 0x33:
-        chip->memory[chip->I] = chip->V[X] /100;
-        chip->memory[chip->I + 1] = (chip->V[X] /10) % 10;
-        chip->memory[chip->I + 2] = chip->V[X] % 10;
-        break;
-      case 0x55:
-        for(int i = 0; i <= X; i++){
-          chip->memory[chip->I + i] = chip->V[i]; 
-        }
-        break;
-      case 0x65:
-        for(int i = 0; i <= X; i++){
-          chip->V[i] = chip->memory[chip->I + i]; 
-        }
-        break;
-      case 0x29:
-        chip->I = FONT_START + chip->V[X]*5;
-        break;
-      case 0x0A:
-      if(chip->keypressed == true){
-        chip->V[X] = chip->last_key;
-      }
-      else{
-        chip->pc -=2;
-      }
+    switch (NN) {
+    case 0x07:
+      chip->V[X] = chip->delay_timer;
+      break;
+    case 0x15:
+      chip->delay_timer = chip->V[X];
+      break;
+    case 0x18:
+      chip->sound_timer = chip->V[X];
+      break;
+    case 0x1E:
+      chip->I += chip->V[X];
+      break;
+    case 0x33:
+      chip->memory[chip->I] = chip->V[X] / 100;
+      chip->memory[chip->I + 1] = (chip->V[X] / 10) % 10;
+      chip->memory[chip->I + 2] = chip->V[X] % 10;
+      break;
+    case 0x55:
+      for (int i = 0; i <= X; i++) {
+        chip->memory[chip->I + i] = chip->V[i];
       }
       break;
-  
+    case 0x65:
+      for (int i = 0; i <= X; i++) {
+        chip->V[i] = chip->memory[chip->I + i];
+      }
+      break;
+    case 0x29:
+      chip->I = FONT_START + chip->V[X] * 5;
+      break;
+    case 0x0A:
+      if (chip->keypressed == true) {
+        chip->V[X] = chip->last_key;
+      } else {
+        chip->pc -= 2;
+      }
+    }
+    break;
   }
   return running;
 }
