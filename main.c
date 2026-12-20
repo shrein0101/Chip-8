@@ -34,8 +34,8 @@ int main(int argc, char **argv) {
   int run = 1;
 
   Chip8 chip8;
-  Timer time; // 60hz Clock
-  Timer cpu_timer;
+  Timer time;      // 60hz Clock
+  Timer cpu_timer; // CPU Timer
   init_chip8(&chip8, &cpu_timer);
   init_timer(&time);
   load_mem(argv[1], &chip8);
