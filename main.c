@@ -21,8 +21,8 @@ int main(int argc, char **argv) {
       SDL_CreateWindow("Chip8", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
                        WIDTH, HEIGHT, 0);
 
-  SDL_Renderer *renderer = SDL_CreateRenderer(
-      window, -1, SDL_RENDERER_PRESENTVSYNC | SDL_RENDERER_ACCELERATED);
+  SDL_Renderer *renderer =
+      SDL_CreateRenderer(window, -1, SDL_RENDERER_ACCELERATED);
 
   SDL_Rect pixel;
   pixel.w = 20;
@@ -30,11 +30,13 @@ int main(int argc, char **argv) {
   SDL_Surface *surface = SDL_CreateRGBSurface(0, 1, 1, 32, 0, 0, 0, 0);
   SDL_FillRect(surface, NULL, SDL_MapRGB(surface->format, 255, 255, 255));
   SDL_Texture *texture = SDL_CreateTextureFromSurface(renderer, surface);
+  SDL_FreeSurface(surface);
   int run = 1;
 
   Chip8 chip8;
-  Timer time;
-  init_chip8(&chip8);
+  Timer time; // 60hz Clock
+  Timer cpu_timer;
+  init_chip8(&chip8, &cpu_timer);
   init_timer(&time);
   load_mem(argv[1], &chip8);
   SDL_Event event;
@@ -44,7 +46,7 @@ int main(int argc, char **argv) {
         run = 0;
       input(&chip8, &event);
     }
-    emulate(&chip8);
+    emulate(&chip8, &cpu_timer);
     update_timers(&chip8, &time);
     Render(chip8.display, texture, &pixel, renderer);
   }
