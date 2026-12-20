@@ -26,17 +26,19 @@ unsigned char fontset[80] = {
     0xF0, 0x80, 0xF0, 0x80, 0x80  // F
 };
 
-void init_chip8(Chip8 *chip) {
-  *chip = (Chip8){0};
-  memcpy(chip->memory + FONT_START, fontset, sizeof(fontset));
-  chip->pc = 0x200;
-  srand(time(NULL));
-}
 void init_timer(Timer *time) {
   time->previous = SDL_GetPerformanceCounter();
   time->frequency = SDL_GetPerformanceFrequency();
   time->accumulator = 0.0;
 }
+void init_chip8(Chip8 *chip, Timer *cpu_timer) {
+  *chip = (Chip8){0};
+  memcpy(chip->memory + FONT_START, fontset, sizeof(fontset));
+  chip->pc = 0x200;
+  srand(time(NULL));
+  init_timer(cpu_timer);
+}
+
 void load_mem(const char *file, Chip8 *chip) {
   FILE *f = fopen(file, "rb");
   if (f == NULL) {
@@ -99,8 +101,9 @@ uint8_t keypress(int in) {
 }
 
 void input(Chip8 *chip, SDL_Event *event) {
+  if (event->type != SDL_KEYUP && event->type != SDL_KEYDOWN)
+    return;
   uint8_t key = keypress(event->key.keysym.sym);
-  chip->keypressed = false;
   if (key == 0xFF)
     return;
   if (event->type == SDL_KEYDOWN) {
@@ -134,11 +137,11 @@ void update_timers(Chip8 *chip, Timer *time) {
   }
 }
 
-int emulate(Chip8 *chip) {
+void chip8_cycle(Chip8 *chip) {
 
   int running = chip->pc + 1 < chip->rom_end;
   if (!running)
-    return running;
+    return;
 
   uint16_t op = chip->memory[chip->pc] << 8 | chip->memory[chip->pc + 1];
   chip->pc += 2;
@@ -329,11 +332,25 @@ int emulate(Chip8 *chip) {
     case 0x0A:
       if (chip->keypressed == true) {
         chip->V[X] = chip->last_key;
+        chip->keypressed = false;
       } else {
         chip->pc -= 2;
       }
     }
     break;
   }
-  return running;
+}
+void emulate(Chip8 *chip, Timer *cpu_timer) {
+
+  const double step = 1.0 / 700.0;
+  uint64_t current = SDL_GetPerformanceCounter();
+  // Similar to Timer implementation, I use difference between previous
+  // timestamp and current timestamp
+  double delta = (double)(current - cpu_timer->previous) / cpu_timer->frequency;
+  cpu_timer->accumulator += delta;
+  cpu_timer->previous = current;
+  while (cpu_timer->accumulator >= step) {
+    chip8_cycle(chip);
+    cpu_timer->accumulator -= step;
+  }
 }
