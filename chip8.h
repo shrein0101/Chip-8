@@ -34,8 +34,10 @@ void init_timer(Timer *time);
 void load_mem(const char *file, Chip8 *chip);
 void chip8_cycle(Chip8 *chip);
 void emulate(Chip8 *chip, Timer *cpu_timer);
-void Render(uint8_t display[][64], SDL_Texture *texture, SDL_Rect *rect,
-            SDL_Renderer *renderer);
+void Render(Timer *frequency, uint8_t display[][64], SDL_Texture *texture,
+            SDL_Rect *rect, SDL_Renderer *renderer);
+void Render_Frame(uint8_t display[][64], SDL_Texture *texture, SDL_Rect *rect,
+                  SDL_Renderer *renderer);
 void update_timers(Chip8 *chip, Timer *time);
 uint8_t keypress(int in);
 void input(Chip8 *chip, SDL_Event *event);
