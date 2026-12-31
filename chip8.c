@@ -6,6 +6,7 @@
 #include <time.h>
 #include <unistd.h>
 #define FONT_START 0x50
+#define CLOCK_SPEED 700.0
 
 unsigned char fontset[80] = {
     0xF0, 0x90, 0x90, 0x90, 0xF0, // 0
@@ -251,6 +252,8 @@ void chip8_cycle(Chip8 *chip) {
     break;
 
   case 0xD:
+    // printf("DRAW: PC: %04X I: %04X X=%d Y=%d N=%d\n", chip->pc - 2, chip->I,
+    // chip->V[X], chip->V[Y], N);
     chip->V[0xF] = 0;
     for (int i = 0; i < N; i++) {
       uint8_t sprite = chip->memory[chip->I + i];
@@ -342,7 +345,7 @@ void chip8_cycle(Chip8 *chip) {
 }
 void emulate(Chip8 *chip, Timer *cpu_timer) {
 
-  const double step = 1.0 / 700.0;
+  const double step = 1.0 / CLOCK_SPEED;
   uint64_t current = SDL_GetPerformanceCounter();
   // Similar to Timer implementation, I use difference between previous
   // timestamp and current timestamp
